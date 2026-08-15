@@ -1,10 +1,12 @@
 // controllers/historyController.js
 // Tracks which articles the logged-in user has viewed and when.
 
+const History = require('../models/History');
+
 exports.getUserHistory = async (req, res) => {
     try {
-        // TODO: fetch history records sorted by viewedAt desc where userId === req.user.id
-        res.status(200).json({ message: 'getUserHistory ready – connect History model', history: [] });
+        const history = await History.find({ userId: req.user.id }).sort({ viewedAt: -1 });
+        res.status(200).json({ history });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -13,8 +15,15 @@ exports.getUserHistory = async (req, res) => {
 exports.logArticleView = async (req, res) => {
     try {
         const { articleId } = req.params;
-        // TODO: upsert a History record { userId: req.user.id, articleId, viewedAt: Date.now() }
-        res.status(201).json({ message: `logArticleView ready – articleId: ${articleId}` });
+
+        // Upsert: create the entry, or bump viewedAt if it already exists
+        const entry = await History.findOneAndUpdate(
+            { userId: req.user.id, articleId },
+            { viewedAt: Date.now() },
+            { new: true, upsert: true, setDefaultsOnInsert: true }
+        );
+
+        res.status(201).json({ message: `View logged – articleId: ${articleId}`, entry });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -22,8 +31,8 @@ exports.logArticleView = async (req, res) => {
 
 exports.clearHistory = async (req, res) => {
     try {
-        // TODO: History.deleteMany({ userId: req.user.id })
-        res.status(200).json({ message: 'clearHistory ready – connect History model' });
+        await History.deleteMany({ userId: req.user.id });
+        res.status(200).json({ message: 'History cleared' });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
@@ -32,8 +41,13 @@ exports.clearHistory = async (req, res) => {
 exports.removeHistoryEntry = async (req, res) => {
     try {
         const { articleId } = req.params;
-        // TODO: History.findOneAndDelete({ userId: req.user.id, articleId })
-        res.status(200).json({ message: `removeHistoryEntry ready – articleId: ${articleId}` });
+        const deleted = await History.findOneAndDelete({ userId: req.user.id, articleId });
+
+        if (!deleted) {
+            return res.status(404).json({ error: 'History entry not found' });
+        }
+
+        res.status(200).json({ message: `History entry removed – articleId: ${articleId}` });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

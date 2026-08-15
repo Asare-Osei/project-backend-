@@ -60,7 +60,7 @@ exports.login = async (req, res) => {
         if (!isMatch) return res.status(401).json({ error: 'Invalid email or password' });
 
         // 4. Issue tokens
-        const token        = signToken({ id: user._id, role: user.role });
+        const token = signToken({ id: user._id, role: user.role });
         const refreshToken = signRefreshToken({ id: user._id });
         res.status(200).json({ token, refreshToken, user: { id: user._id, name: user.name, email, role: user.role } });
     } catch (err) {
@@ -107,7 +107,7 @@ exports.forgotPassword = async (req, res) => {
         user.passwordResetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
         user.passwordResetExpires = Date.now() + 10 * 60 * 1000; // 10 min
         await user.save();
-        
+
         // TODO: Send resetToken via email (e.g. Nodemailer)
         console.log('Reset token:', resetToken); // For local testing
 
@@ -127,9 +127,9 @@ exports.resetPassword = async (req, res) => {
 
         const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
         const user = await User.findOne({ passwordResetToken: hashedToken, passwordResetExpires: { $gt: Date.now() } });
-        
+
         if (!user) return res.status(400).json({ error: 'Token is invalid or has expired' });
-        
+
         user.password = await bcrypt.hash(password, 12);
         user.passwordResetToken = undefined;
         user.passwordResetExpires = undefined;
